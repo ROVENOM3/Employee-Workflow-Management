@@ -1,0 +1,383 @@
+{% extends "base.html" %}
+{% block title %}Analytics{% endblock %}
+{% block page_title %}Analytics & Productivity{% endblock %}
+
+{% block content %}
+
+<!-- ── Top Performers ─────────────────────────────────────────── -->
+<div class="row g-4 mb-4">
+  <div class="col-12">
+    <div class="section-header">
+      <h5 class="section-title"><i class="bi bi-trophy-fill text-warning me-2"></i>Top 10 Performing Employees</h5>
+    </div>
+  </div>
+  <div class="col-xl-7">
+    <div class="data-card">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr><th>#</th><th>Employee</th><th>Dept</th><th>Completed</th><th>Rate</th></tr>
+          </thead>
+          <tbody>
+            {% for p in top_performers %}
+            <tr>
+              <td>
+                {% if loop.index <= 3 %}
+                <span class="rank-medal rank-{{ loop.index }}">{{ loop.index }}</span>
+                {% else %}{{ loop.index }}{% endif %}
+              </td>
+              <td>
+                <a href="{{ url_for('employees.employee_detail', emp_id=p.emp_id) }}" class="emp-name-link">
+                  {{ p.name }}
+                </a>
+              </td>
+              <td><span class="dept-badge">{{ p.department }}</span></td>
+              <td>
+                <strong>{{ p.completed_tasks }}</strong>
+                <small class="text-muted">/ {{ p.total_tasks }}</small>
+              </td>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <div class="progress flex-grow-1" style="height:8px;">
+                    <div class="progress-bar bg-success" style="width:{{ p.completion_rate }}%"></div>
+                  </div>
+                  <small class="fw-semibold">{{ p.completion_rate }}%</small>
+                </div>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No data available.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Workload Distribution Chart -->
+  <div class="col-xl-5">
+    <div class="chart-card h-100">
+      <div class="chart-card-header">
+        <h6 class="chart-title"><i class="bi bi-person-fill-gear me-2 text-info"></i>Workload Distribution</h6>
+      </div>
+      <div class="chart-wrapper">
+        <canvas id="workloadChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Department Performance ─────────────────────────────────── -->
+<div class="row g-4 mb-4">
+  <div class="col-12">
+    <div class="section-header">
+      <h5 class="section-title"><i class="bi bi-building-fill me-2 text-primary"></i>Department-wise Performance</h5>
+    </div>
+  </div>
+  <div class="col-xl-6">
+    <div class="data-card">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr><th>Department</th><th>Total</th><th>Done</th><th>Delayed</th><th>Rate</th></tr>
+          </thead>
+          <tbody>
+            {% for d in dept_perf %}
+            <tr>
+              <td><span class="dept-badge">{{ d.department }}</span></td>
+              <td>{{ d.total_tasks }}</td>
+              <td class="text-success fw-semibold">{{ d.completed }}</td>
+              <td class="text-danger fw-semibold">{{ d.delayed }}</td>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <div class="progress flex-grow-1" style="height:8px;">
+                    <div class="progress-bar {% if d.completion_rate >= 75 %}bg-success{% elif d.completion_rate >= 50 %}bg-warning{% else %}bg-danger{% endif %}"
+                         style="width:{{ d.completion_rate }}%"></div>
+                  </div>
+                  <small class="fw-semibold">{{ d.completion_rate }}%</small>
+                </div>
+              </td>
+            </tr>
+            {% else %}
+            <tr><td colspan="5" class="text-center text-muted py-4">No data.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Dept Performance Bar Chart -->
+  <div class="col-xl-6">
+    <div class="chart-card h-100">
+      <div class="chart-card-header">
+        <h6 class="chart-title"><i class="bi bi-bar-chart-steps me-2 text-success"></i>Dept Completion Rates</h6>
+      </div>
+      <div class="chart-wrapper">
+        <canvas id="deptPerfChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Delayed Task Employees + Avg Completion Time ───────────── -->
+<div class="row g-4 mb-4">
+  <div class="col-xl-6">
+    <div class="data-card">
+      <div class="data-card-header">
+        <h6 class="chart-title"><i class="bi bi-exclamation-triangle-fill text-danger me-2"></i>Employees with Most Delayed Tasks</h6>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead><tr><th>Employee</th><th>Department</th><th>Delayed</th></tr></thead>
+          <tbody>
+            {% for e in delayed_employees %}
+            <tr>
+              <td>
+                <a href="{{ url_for('employees.employee_detail', emp_id=e.emp_id) }}" class="emp-name-link">
+                  {{ e.name }}
+                </a>
+              </td>
+              <td><span class="dept-badge">{{ e.department }}</span></td>
+              <td><span class="badge bg-danger rounded-pill">{{ e.delayed_count }}</span></td>
+            </tr>
+            {% else %}
+            <tr><td colspan="3" class="text-center text-muted py-4">No delayed tasks. 🎉</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Avg Completion Time per Dept -->
+  <div class="col-xl-6">
+    <div class="chart-card h-100">
+      <div class="chart-card-header">
+        <h6 class="chart-title"><i class="bi bi-stopwatch-fill me-2 text-warning"></i>Avg Completion Time (days)</h6>
+      </div>
+      <div class="chart-wrapper">
+        <canvas id="avgTimeChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Monthly Productivity Trend ─────────────────────────────── -->
+<div class="row g-4 mb-4">
+  <div class="col-12">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <h6 class="chart-title"><i class="bi bi-graph-up me-2 text-primary"></i>Monthly Productivity Report</h6>
+        <span class="chart-badge">Last 12 Months</span>
+      </div>
+      <div class="chart-wrapper chart-wrapper-lg">
+        <canvas id="monthlyProductivityChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Employee Completion Rates Table ────────────────────────── -->
+<div class="row g-4">
+  <div class="col-12">
+    <div class="data-card">
+      <div class="data-card-header">
+        <h6 class="chart-title"><i class="bi bi-table me-2"></i>Employee Task Completion Rates</h6>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead>
+            <tr><th>Employee</th><th>Department</th><th>Total</th><th>Completed</th><th>Rate</th></tr>
+          </thead>
+          <tbody>
+            {% for r in completion_rates %}
+            <tr>
+              <td>
+                <a href="{{ url_for('employees.employee_detail', emp_id=r.emp_id) }}" class="emp-name-link">
+                  {{ r.name }}
+                </a>
+              </td>
+              <td><span class="dept-badge">{{ r.department }}</span></td>
+              <td>{{ r.total }}</td>
+              <td class="text-success fw-semibold">{{ r.completed }}</td>
+              <td>
+                <div class="d-flex align-items-center gap-2">
+                  <div class="progress flex-grow-1" style="height:8px;">
+                    <div class="progress-bar {% if r.rate >= 75 %}bg-success{% elif r.rate >= 50 %}bg-warning{% else %}bg-danger{% endif %}"
+                         style="width:{{ r.rate }}%"></div>
+                  </div>
+                  <small class="fw-semibold text-nowrap">{{ r.rate }}%</small>
+                </div>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  // Workload Distribution (horizontal bar)
+  const workload = {{ workload | tojson }};
+  renderHBarChart('workloadChart',
+    workload.map(w => w.name),
+    workload.map(w => w.active_tasks),
+    'Active Tasks', '#6366f1'
+  );
+
+  // Dept Performance (bar)
+  const deptP = {{ dept_perf | tojson }};
+  renderBarChartSimple('deptPerfChart',
+    deptP.map(d => d.department),
+    deptP.map(d => d.completion_rate),
+    'Completion Rate (%)'
+  );
+
+  // Avg Completion Time (bar)
+  const avgT = {{ avg_time | tojson }};
+  renderBarChartSimple('avgTimeChart',
+    avgT.map(a => a.department),
+    avgT.map(a => a.avg_days),
+    'Avg Days', '#f59e0b'
+  );
+
+  // Monthly Productivity (dual line)
+  const monthly = {{ monthly | tojson }};
+  const monthLabels = monthly.map(m => m.month);
+  const completedData = monthly.map(m => m.completed);
+  const assignedData = monthly.map(m => m.assigned);
+
+  new Chart(document.getElementById('monthlyProductivityChart'), {
+    type: 'line',
+    data: {
+      labels: monthLabels,
+      datasets: [
+        {
+          label: 'Tasks Assigned',
+          data: assignedData,
+          borderColor: '#06b6d4',
+          backgroundColor: 'rgba(6,182,212,0.08)',
+          borderWidth: 2.5,
+          tension: 0.4,
+          fill: true,
+          pointBackgroundColor: '#06b6d4',
+          pointRadius: 5,
+          pointHoverRadius: 7,
+        },
+        {
+          label: 'Tasks Completed',
+          data: completedData,
+          borderColor: '#10b981',
+          backgroundColor: 'rgba(16,185,129,0.1)',
+          borderWidth: 2.5,
+          tension: 0.4,
+          fill: true,
+          pointBackgroundColor: '#10b981',
+          pointRadius: 5,
+          pointHoverRadius: 7,
+        }
+      ]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          display: true,
+          labels: { color: '#94a3b8', padding: 16, usePointStyle: true }
+        },
+        tooltip: { enabled: true }
+      },
+      scales: {
+        y: {
+          grid: { color: 'rgba(255,255,255,0.05)' },
+          ticks: { color: '#94a3b8' },
+          beginAtZero: true
+        },
+        x: {
+          grid: { display: false },
+          ticks: { color: '#94a3b8' }
+        }
+      }
+    }
+  });
+});
+
+function renderHBarChart(id, labels, data, label, color) {
+  new Chart(document.getElementById(id), {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [{ label, data, backgroundColor: color + 'cc',
+                   borderColor: color, borderWidth: 1, borderRadius: 4 }]
+    },
+    options: {
+      indexAxis: 'y',
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { grid: { color: 'rgba(255,255,255,0.05)' } },
+        y: { grid: { display: false } }
+      }
+    }
+  });
+}
+
+function renderBarChartSimple(id, labels, data, label, color = '#10b981') {
+  new Chart(document.getElementById(id), {
+    type: 'bar',
+    data: {
+      labels: labels,
+      datasets: [{ label, data, backgroundColor: color + 'cc',
+                   borderColor: color, borderWidth: 1, borderRadius: 4 }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { grid: { color: 'rgba(255,255,255,0.05)' }, beginAtZero: true },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+}
+
+function renderLineChartSimple(id, labels, data, label) {
+  new Chart(document.getElementById(id), {
+    type: 'line',
+    data: {
+      labels: labels,
+      datasets: [{
+        label, data,
+        borderColor: '#6366f1',
+        backgroundColor: 'rgba(99,102,241,0.15)',
+        borderWidth: 2.5,
+        tension: 0.4,
+        fill: true,
+        pointBackgroundColor: '#6366f1',
+        pointRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        y: { grid: { color: 'rgba(255,255,255,0.05)' }, beginAtZero: true },
+        x: { grid: { display: false } }
+      }
+    }
+  });
+}
+</script>
+{% endblock %}

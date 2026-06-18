@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+
+{% block content %}
+<!-- ── KPI Cards ─────────────────────────────────────────────── -->
+<div class="row g-4 mb-4">
+
+  <div class="col-xl-2 col-md-4 col-sm-6">
+    <div class="kpi-card kpi-employees">
+      <div class="kpi-icon"><i class="bi bi-people-fill"></i></div>
+      <div class="kpi-value" data-target="{{ stats.total_employees }}">0</div>
+      <div class="kpi-label">Total Employees</div>
+      <div class="kpi-footer"><i class="bi bi-arrow-up-short"></i> Active workforce</div>
+    </div>
+  </div>
+
+  <div class="col-xl-2 col-md-4 col-sm-6">
+    <div class="kpi-card kpi-tasks">
+      <div class="kpi-icon"><i class="bi bi-list-task"></i></div>
+      <div class="kpi-value" data-target="{{ stats.total_tasks }}">0</div>
+      <div class="kpi-label">Total Tasks</div>
+      <div class="kpi-footer"><i class="bi bi-bar-chart"></i> All time</div>
+    </div>
+  </div>
+
+  <div class="col-xl-2 col-md-4 col-sm-6">
+    <div class="kpi-card kpi-active">
+      <div class="kpi-icon"><i class="bi bi-play-circle-fill"></i></div>
+      <div class="kpi-value" data-target="{{ stats.active_tasks }}">0</div>
+      <div class="kpi-label">Active Tasks</div>
+      <div class="kpi-footer"><i class="bi bi-clock"></i> In progress</div>
+    </div>
+  </div>
+
+  <div class="col-xl-2 col-md-4 col-sm-6">
+    <div class="kpi-card kpi-completed">
+      <div class="kpi-icon"><i class="bi bi-check-circle-fill"></i></div>
+      <div class="kpi-value" data-target="{{ stats.completed_tasks }}">0</div>
+      <div class="kpi-label">Completed</div>
+      <div class="kpi-footer"><i class="bi bi-trophy"></i> Done!</div>
+    </div>
+  </div>
+
+  <div class="col-xl-2 col-md-4 col-sm-6">
+    <div class="kpi-card kpi-delayed">
+      <div class="kpi-icon"><i class="bi bi-exclamation-triangle-fill"></i></div>
+      <div class="kpi-value" data-target="{{ stats.delayed_tasks }}">0</div>
+      <div class="kpi-label">Delayed</div>
+      <div class="kpi-footer"><i class="bi bi-alarm"></i> Need attention</div>
+    </div>
+  </div>
+
+  <div class="col-xl-2 col-md-4 col-sm-6">
+    <div class="kpi-card kpi-productivity">
+      <div class="kpi-icon"><i class="bi bi-lightning-charge-fill"></i></div>
+      <div class="kpi-value productivity-val" data-target="{{ stats.productivity }}">0</div>
+      <div class="kpi-label">Productivity %</div>
+      <div class="kpi-footer">
+        <div class="progress kpi-progress-bar">
+          <div class="progress-bar" role="progressbar"
+               style="width: {{ stats.productivity }}%"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Charts Row ────────────────────────────────────────────── -->
+<div class="row g-4 mb-4">
+
+  <!-- Pie: Tasks by Status -->
+  <div class="col-xl-4 col-lg-5">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <h6 class="chart-title"><i class="bi bi-pie-chart-fill me-2 text-primary"></i>Tasks by Status</h6>
+        <span class="chart-badge">Live</span>
+      </div>
+      <div class="chart-wrapper">
+        <canvas id="statusPieChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bar: Dept-wise Tasks -->
+  <div class="col-xl-8 col-lg-7">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <h6 class="chart-title"><i class="bi bi-bar-chart-fill me-2 text-success"></i>Department-wise Task Distribution</h6>
+        <span class="chart-badge">All Depts</span>
+      </div>
+      <div class="chart-wrapper">
+        <canvas id="deptBarChart"></canvas>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── Line Chart Row ────────────────────────────────────────── -->
+<div class="row g-4 mb-4">
+  <div class="col-12">
+    <div class="chart-card">
+      <div class="chart-card-header">
+        <h6 class="chart-title"><i class="bi bi-graph-up-arrow me-2 text-warning"></i>Monthly Task Completion Trend</h6>
+        <span class="chart-badge">Last 12 Months</span>
+      </div>
+      <div class="chart-wrapper chart-wrapper-lg">
+        <canvas id="monthlyLineChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Quick Actions ─────────────────────────────────────────── -->
+<div class="row g-4 mb-2">
+  <div class="col-12">
+    <div class="section-header">
+      <h6 class="section-title"><i class="bi bi-lightning me-2"></i>Quick Actions</h6>
+    </div>
+  </div>
+  {% if current_user.is_manager %}
+  <div class="col-md-4 col-sm-6">
+    <a href="{{ url_for('tasks.task_list') }}?create=1" class="quick-action-card qa-create-task">
+      <i class="bi bi-plus-circle-fill qa-icon"></i>
+      <span>Create Task</span>
+    </a>
+  </div>
+  <div class="col-md-4 col-sm-6">
+    <a href="{{ url_for('analytics.analytics_home') }}" class="quick-action-card qa-analytics">
+      <i class="bi bi-bar-chart-line-fill qa-icon"></i>
+      <span>View Analytics</span>
+    </a>
+  </div>
+  <div class="col-md-4 col-sm-6">
+    <a href="{{ url_for('analytics.reports_home') }}" class="quick-action-card qa-reports">
+      <i class="bi bi-download qa-icon"></i>
+      <span>Export Reports</span>
+    </a>
+  </div>
+  {% else %}
+  <div class="col-md-4 col-sm-6">
+    <a href="{{ url_for('tasks.task_list') }}" class="quick-action-card qa-create-task">
+      <i class="bi bi-kanban-fill qa-icon"></i>
+      <span>My Tasks</span>
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/charts.js') }}"></script>
+<script>
+  // Animate KPI counters
+  document.querySelectorAll('.kpi-value').forEach(el => {
+    const target = parseFloat(el.dataset.target);
+    const isFloat = el.classList.contains('productivity-val');
+    let current = 0;
+    const step = target / 60;
+    const timer = setInterval(() => {
+      current = Math.min(current + step, target);
+      el.textContent = isFloat ? current.toFixed(1) + '%' : Math.floor(current).toLocaleString();
+      if (current >= target) clearInterval(timer);
+    }, 16);
+  });
+
+  // Load charts via API
+  document.addEventListener('DOMContentLoaded', () => {
+    loadStatusPieChart();
+    loadDeptBarChart();
+    loadMonthlyLineChart();
+  });
+</script>
+{% endblock %}

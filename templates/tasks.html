@@ -1,0 +1,444 @@
+{% extends "base.html" %}
+{% block title %}Tasks{% endblock %}
+{% block page_title %}Task Management{% endblock %}
+
+{% block content %}
+
+<!-- ── Create Task Modal ──────────────────────────────────────── -->
+{% if current_user.is_manager %}
+<div class="modal fade" id="taskModal" tabindex="-1">
+  <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+    <div class="modal-content modal-glass">
+      <div class="modal-header">
+        <h5 class="modal-title" id="taskModalLabel">
+          <i class="bi bi-plus-circle-fill me-2"></i>
+          <span id="taskModalAction">Create Task</span>
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="taskForm" method="POST" action="{{ url_for('tasks.create_task') }}">
+        <div class="modal-body">
+          <div class="row g-3">
+            <div class="col-12">
+              <label class="form-label">Task Name *</label>
+              <input type="text" name="task_name" id="taskName" class="form-control"
+                     required placeholder="Describe the task clearly…" />
+            </div>
+            <div class="col-12">
+              <label class="form-label">Description</label>
+              <textarea name="description" id="taskDesc" class="form-control" rows="3"
+                        placeholder="Additional details, requirements…"></textarea>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Assign To (select one or more)</label>
+              <!-- Searchable multi-employee selector -->
+              <div class="emp-multiselect-wrap">
+                <div class="input-group mb-1">
+                  <span class="input-group-text"><i class="bi bi-search"></i></span>
+                  <input type="text" id="empSearch" class="form-control form-control-sm"
+                         placeholder="Search employees…" oninput="filterEmpList()" />
+                </div>
+                <div id="empCheckList" class="emp-checklist">
+                  {% for emp in employees %}
+                  <label class="emp-check-item">
+                    <input type="checkbox" name="emp_id" value="{{ emp.emp_id }}"
+                           class="form-check-input emp-chk"
+                           data-name="{{ emp.name | lower }}"
+                           data-dept="{{ emp.department.department_name if emp.department else '' | lower }}" />
+                    <span class="emp-chip-avatar ms-1">{{ emp.name[0].upper() }}</span>
+                    <span class="ms-1 fw-medium">{{ emp.name }}</span>
+                    <small class="text-muted ms-auto">
+                      {{ emp.department.department_name if emp.department else 'N/A' }}
+                    </small>
+                  </label>
+                  {% endfor %}
+                </div>
+                <div id="empSelCount" class="form-text mt-1 text-info">0 employees selected</div>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Priority</label>
+              <select name="priority" id="taskPriority" class="form-select">
+                <option value="Low">🟢 Low</option>
+                <option value="Medium" selected>🟡 Medium</option>
+                <option value="High">🔴 High</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Deadline</label>
+              <input type="date" name="deadline" id="taskDeadline" class="form-control" />
+            </div>
+            <div class="col-md-6" id="statusField" style="display:none;">
+              <label class="form-label">Status</label>
+              <select name="status" id="taskStatus" class="form-select">
+                <option value="Pending">Pending</option>
+                <option value="In Progress">In Progress</option>
+                <option value="Completed">Completed</option>
+                <option value="Delayed">Delayed</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">
+            <i class="bi bi-save me-1"></i> Save Task
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- ── Delete Confirm Modal ──────────────────────────────────── -->
+<div class="modal fade" id="deleteTaskModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content modal-glass">
+      <div class="modal-header border-0">
+        <h5 class="modal-title text-danger">
+          <i class="bi bi-trash3-fill me-2"></i>Delete Task?
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        Delete task <strong id="deleteTaskName"></strong>? This will also remove all workflow history.
+      </div>
+      <div class="modal-footer border-0">
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <form id="deleteTaskForm" method="POST">
+          <button type="submit" class="btn btn-danger">
+            <i class="bi bi-trash3 me-1"></i> Delete
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Page Header ───────────────────────────────────────────── -->
+<div class="page-header mb-4">
+  <div>
+    <h4 class="page-heading">Tasks
+      <span class="badge bg-primary rounded-pill ms-2">{{ pagination.total if pagination else 0 }}</span>
+    </h4>
+    <p class="page-sub">Monitor and manage all assigned tasks</p>
+  </div>
+  {% if current_user.is_manager %}
+  <button class="btn btn-primary btn-action" data-bs-toggle="modal" data-bs-target="#taskModal">
+    <i class="bi bi-plus-circle-fill me-2"></i>Create Task
+  </button>
+  {% endif %}
+</div>
+
+<!-- ── Filters ───────────────────────────────────────────────── -->
+<div class="filter-bar mb-4">
+  <form method="GET" action="{{ url_for('tasks.task_list') }}" class="filter-form flex-wrap">
+    <div class="input-group search-group">
+      <span class="input-group-text"><i class="bi bi-search"></i></span>
+      <input type="text" name="search" class="form-control"
+             placeholder="Search tasks…" value="{{ filters.search or '' }}" />
+    </div>
+    <select name="status" class="form-select filter-select">
+      <option value="">All Status</option>
+      {% for s in ['Pending','In Progress','Completed','Delayed'] %}
+      <option value="{{ s }}" {% if filters.status == s %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+    <select name="priority" class="form-select filter-select">
+      <option value="">All Priority</option>
+      {% for p in ['Low','Medium','High'] %}
+      <option value="{{ p }}" {% if filters.priority == p %}selected{% endif %}>{{ p }}</option>
+      {% endfor %}
+    </select>
+    {% if current_user.is_manager %}
+    <select name="dept_id" class="form-select filter-select">
+      <option value="">All Departments</option>
+      {% for d in departments %}
+      <option value="{{ d.department_id }}" {% if filters.dept_id == d.department_id %}selected{% endif %}>
+        {{ d.department_name }}
+      </option>
+      {% endfor %}
+    </select>
+    {% endif %}
+    <input type="date" name="date_from" class="form-control filter-select"
+           value="{{ filters.date_from or '' }}" title="Deadline from" />
+    <input type="date" name="date_to" class="form-control filter-select"
+           value="{{ filters.date_to or '' }}" title="Deadline to" />
+    <button type="submit" class="btn btn-primary">
+      <i class="bi bi-funnel me-1"></i>Filter
+    </button>
+    <a href="{{ url_for('tasks.task_list') }}" class="btn btn-outline-secondary">
+      <i class="bi bi-x-circle"></i>
+    </a>
+  </form>
+</div>
+
+<!-- ── Task Table ────────────────────────────────────────────── -->
+<div class="data-card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle data-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Task</th>
+          <th>Assigned To</th>
+          <th>Priority</th>
+          <th>Status</th>
+          <th>Progress</th>
+          <th>Deadline</th>
+          <th class="text-center">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for task in tasks %}
+        <tr class="table-row-animate {% if task.is_overdue %}row-overdue{% endif %}">
+          <td class="text-muted fw-semibold">{{ ((pagination.page - 1) * 20) + loop.index }}</td>
+          <td>
+            <div class="task-name-cell">
+              <span class="fw-medium">{{ task.task_name }}</span>
+              {% if task.is_overdue %}
+              <span class="badge bg-danger ms-1 badge-sm">OVERDUE</span>
+              {% endif %}
+            </div>
+          </td>
+          <td>
+            {% if task.assignments %}
+            <div class="assignee-chips">
+              {% for asgn in task.assignments[:3] %}
+              {% if asgn.employee %}
+              <a href="{{ url_for('employees.employee_detail', emp_id=asgn.emp_id) }}"
+                 class="emp-chip" title="{{ asgn.employee.name }}">
+                <span class="emp-chip-avatar">{{ asgn.employee.name[0].upper() }}</span>
+                {{ asgn.employee.name.split()[0] }}
+              </a>
+              {% endif %}
+              {% endfor %}
+              {% if task.assignments | length > 3 %}
+              <span class="badge bg-secondary ms-1">+{{ task.assignments | length - 3 }}</span>
+              {% endif %}
+            </div>
+            {% elif task.employee %}
+            <a href="{{ url_for('employees.employee_detail', emp_id=task.emp_id) }}"
+               class="emp-chip">
+              <span class="emp-chip-avatar">{{ task.employee.name[0].upper() }}</span>
+              {{ task.employee.name }}
+            </a>
+            {% else %}
+            <span class="text-muted">Unassigned</span>
+            {% endif %}
+          </td>
+          <td><span class="priority-badge priority-{{ task.priority | lower }}">{{ task.priority }}</span></td>
+          <td>
+            {% if current_user.is_employee %}
+            <span class="status-badge status-{{ task.status | lower | replace(' ', '-') }}">{{ task.status }}</span>
+            {% else %}
+            <select class="status-select" onchange="quickUpdateStatus({{ task.task_id }}, this.value)"
+                    data-current="{{ task.status }}">
+              {% for s in ['Pending','In Progress','Completed','Delayed'] %}
+              <option value="{{ s }}" {% if task.status == s %}selected{% endif %}>{{ s }}</option>
+              {% endfor %}
+            </select>
+            {% endif %}
+          </td>
+          <td style="min-width: 100px;">
+            <div class="progress task-progress" title="{{ task.completion_percentage }}% complete">
+              <div class="progress-bar {% if task.status == 'Completed' %}bg-success{% elif task.status == 'Delayed' %}bg-danger{% elif task.status == 'In Progress' %}bg-primary{% else %}bg-secondary{% endif %}"
+                   style="width: {{ task.completion_percentage }}%"></div>
+            </div>
+          </td>
+          <td>
+            {% if task.deadline %}
+            <span class="{% if task.is_overdue %}text-danger fw-semibold{% elif task.days_remaining <= 3 %}text-warning fw-semibold{% endif %}">
+              {{ task.deadline.strftime('%d %b %Y') }}
+              {% if task.days_remaining is not none %}
+              <br><small class="text-muted">
+                {% if task.days_remaining < 0 %}
+                  {{ (-task.days_remaining) }} days ago
+                {% elif task.days_remaining == 0 %}
+                  Due today!
+                {% else %}
+                  {{ task.days_remaining }}d left
+                {% endif %}
+              </small>
+              {% endif %}
+            </span>
+            {% else %}—{% endif %}
+          </td>
+          <td class="text-center">
+            <div class="action-buttons">
+              <a href="{{ url_for('tasks.workflow_view', task_id=task.task_id) }}"
+                 class="btn btn-sm btn-icon" title="Workflow History">
+                <i class="bi bi-diagram-3-fill"></i>
+              </a>
+              {% if current_user.is_manager %}
+              <button class="btn btn-sm btn-icon btn-edit"
+                      onclick="openEditTask({{ task.task_id }}, '{{ task.task_name|e }}',
+                               '{{ (task.description or '')|e }}',
+                               [{% for a in task.assignments %}{{ a.emp_id }}{% if not loop.last %},{% endif %}{% endfor %}{% if not task.assignments and task.emp_id %}{{ task.emp_id }}{% endif %}],
+                               '{{ task.priority }}', '{{ task.status }}',
+                               '{{ task.deadline.strftime('%Y-%m-%d') if task.deadline else '' }}')"
+                      title="Edit">
+                <i class="bi bi-pencil-fill"></i>
+              </button>
+              <button class="btn btn-sm btn-icon btn-delete"
+                      onclick="openDeleteTask({{ task.task_id }}, '{{ task.task_name|e }}')"
+                      title="Delete">
+                <i class="bi bi-trash3-fill"></i>
+              </button>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" class="text-center py-5 text-muted">
+            <i class="bi bi-kanban fs-1 d-block mb-2"></i>
+            No tasks found. {% if current_user.is_manager %}
+            <a href="#" data-bs-toggle="modal" data-bs-target="#taskModal">Create one.</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  {% if pagination and pagination.pages > 1 %}
+  <div class="d-flex justify-content-between align-items-center px-3 py-2">
+    <small class="text-muted">
+      Showing {{ ((pagination.page-1)*20)+1 }}–{{ [pagination.page*20, pagination.total]|min }}
+      of {{ pagination.total }} tasks
+    </small>
+    <nav>
+      <ul class="pagination pagination-sm mb-0">
+        <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+          <a class="page-link" href="{{ url_for('tasks.task_list', page=pagination.prev_num,
+            search=filters.search, status=filters.status, priority=filters.priority,
+            dept_id=filters.dept_id, emp_id=filters.emp_id,
+            date_from=filters.date_from, date_to=filters.date_to) }}">
+            <i class="bi bi-chevron-left"></i>
+          </a>
+        </li>
+        {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+          {% if p %}
+          <li class="page-item {% if p == pagination.page %}active{% endif %}">
+            <a class="page-link" href="{{ url_for('tasks.task_list', page=p,
+              search=filters.search, status=filters.status, priority=filters.priority,
+              dept_id=filters.dept_id, emp_id=filters.emp_id,
+              date_from=filters.date_from, date_to=filters.date_to) }}">{{ p }}</a>
+          </li>
+          {% else %}
+          <li class="page-item disabled"><span class="page-link">…</span></li>
+          {% endif %}
+        {% endfor %}
+        <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+          <a class="page-link" href="{{ url_for('tasks.task_list', page=pagination.next_num,
+            search=filters.search, status=filters.status, priority=filters.priority,
+            dept_id=filters.dept_id, emp_id=filters.emp_id,
+            date_from=filters.date_from, date_to=filters.date_to) }}">
+            <i class="bi bi-chevron-right"></i>
+          </a>
+        </li>
+      </ul>
+    </nav>
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ── Multi-employee search/select ──────────────────────────────
+function filterEmpList() {
+  const q = document.getElementById('empSearch').value.toLowerCase();
+  document.querySelectorAll('.emp-check-item').forEach(item => {
+    const name = item.querySelector('.emp-chk').dataset.name || '';
+    const dept = item.querySelector('.emp-chk').dataset.dept || '';
+    item.style.display = (name.includes(q) || dept.includes(q)) ? '' : 'none';
+  });
+}
+
+function updateSelCount() {
+  const n = document.querySelectorAll('.emp-chk:checked').length;
+  const el = document.getElementById('empSelCount');
+  if (el) el.textContent = n === 0 ? 'No employees selected'
+    : n === 1 ? '1 employee selected' : `${n} employees selected`;
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.emp-chk').forEach(cb => {
+    cb.addEventListener('change', updateSelCount);
+  });
+  updateSelCount();
+
+  // Reset modal state on close
+  const modal = document.getElementById('taskModal');
+  if (modal) {
+    modal.addEventListener('hidden.bs.modal', () => {
+      document.querySelectorAll('.emp-chk').forEach(cb => cb.checked = false);
+      const s = document.getElementById('empSearch');
+      if (s) { s.value = ''; filterEmpList(); }
+      document.getElementById('statusField').style.display = 'none';
+      document.getElementById('taskModalAction').textContent = 'Create Task';
+      document.getElementById('taskForm').action = '{{ url_for("tasks.create_task") }}';
+      updateSelCount();
+    });
+  }
+});
+
+function openEditTask(id, name, desc, empIds, priority, status, deadline) {
+  document.getElementById('taskModalAction').textContent = 'Edit Task';
+  document.getElementById('taskForm').action = `/tasks/edit/${id}`;
+  document.getElementById('taskName').value = name;
+  document.getElementById('taskDesc').value = desc;
+  document.getElementById('taskPriority').value = priority;
+  document.getElementById('taskDeadline').value = deadline;
+  document.getElementById('statusField').style.display = 'block';
+  document.getElementById('taskStatus').value = status;
+
+  // Check the correct employee checkboxes
+  const ids = Array.isArray(empIds) ? empIds : (empIds ? [empIds] : []);
+  document.querySelectorAll('.emp-chk').forEach(cb => {
+    cb.checked = ids.includes(parseInt(cb.value));
+  });
+  updateSelCount();
+  new bootstrap.Modal(document.getElementById('taskModal')).show();
+}
+
+function openDeleteTask(id, name) {
+  document.getElementById('deleteTaskName').textContent = name;
+  document.getElementById('deleteTaskForm').action = `/tasks/delete/${id}`;
+  new bootstrap.Modal(document.getElementById('deleteTaskModal')).show();
+}
+
+async function quickUpdateStatus(taskId, newStatus) {
+  try {
+    const res = await fetch(`/tasks/api/update-status/${taskId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status: newStatus })
+    });
+    const data = await res.json();
+    if (data.success) {
+      showToast(`Status updated to "${newStatus}"`, 'success');
+    }
+  } catch (e) {
+    showToast('Failed to update status.', 'danger');
+  }
+}
+
+// Auto-open create modal when ?create=1 is in the URL
+(function() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('create') === '1') {
+    document.addEventListener('DOMContentLoaded', () => {
+      const el = document.getElementById('taskModal');
+      if (el) new bootstrap.Modal(el).show();
+    });
+  }
+})();
+</script>
+{% endblock %}

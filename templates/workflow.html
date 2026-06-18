@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% block title %}Workflow — {{ task.task_name }}{% endblock %}
+{% block page_title %}Workflow History{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+
+  <!-- Task Info Card -->
+  <div class="col-lg-4">
+    <div class="data-card p-4">
+      <h5 class="fw-bold mb-3"><i class="bi bi-diagram-3-fill me-2 text-primary"></i>Task Details</h5>
+      <div class="meta-row mb-2"><strong>Task:</strong> {{ task.task_name }}</div>
+      <div class="meta-row mb-2">
+        <strong>Assigned To:</strong>
+        {% set assigned_emps = task.assignments | map(attribute='employee') | list %}
+        {% if assigned_emps %}
+          <div class="assignee-chips mt-1">
+            {% for emp in assigned_emps %}
+              {% if emp %}
+              <a href="{{ url_for('employees.employee_detail', emp_id=emp.emp_id) }}"
+                 class="badge bg-primary text-decoration-none me-1 mb-1 py-1 px-2"
+                 style="font-size:0.75rem;">
+                {{ emp.name }}
+              </a>
+              {% endif %}
+            {% endfor %}
+          </div>
+        {% elif task.employee %}
+          <a href="{{ url_for('employees.employee_detail', emp_id=task.emp_id) }}">{{ task.employee.name }}</a>
+        {% else %}
+          <span class="text-muted">Unassigned</span>
+        {% endif %}
+      </div>
+      <div class="meta-row mb-2"><strong>Priority:</strong>
+        <span class="priority-badge priority-{{ task.priority | lower }}">{{ task.priority }}</span>
+      </div>
+      <div class="meta-row mb-2"><strong>Current Status:</strong>
+        <span class="status-badge status-{{ task.status | lower | replace(' ','-') }}">{{ task.status }}</span>
+      </div>
+      <div class="meta-row mb-2"><strong>Assigned:</strong>
+        {{ task.assigned_date.strftime('%d %b %Y') if task.assigned_date else '—' }}
+      </div>
+      <div class="meta-row mb-4"><strong>Deadline:</strong>
+        <span class="{% if task.is_overdue %}text-danger fw-semibold{% endif %}">
+          {{ task.deadline.strftime('%d %b %Y') if task.deadline else '—' }}
+        </span>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="mb-1 d-flex justify-content-between">
+        <small>Progress</small>
+        <small>{{ task.completion_percentage }}%</small>
+      </div>
+      <div class="progress mb-3" style="height:10px;">
+        <div class="progress-bar {% if task.status == 'Completed' %}bg-success{% elif task.status == 'Delayed' %}bg-danger{% else %}bg-primary{% endif %}"
+             style="width:{{ task.completion_percentage }}%"></div>
+      </div>
+
+      {% if task.description %}
+      <hr />
+      <p class="text-muted small">{{ task.description }}</p>
+      {% endif %}
+
+
+
+      <a href="{{ url_for('tasks.task_list') }}" class="btn btn-sm btn-outline-secondary w-100 mt-3">
+        <i class="bi bi-arrow-left me-1"></i>Back to Tasks
+      </a>
+    </div>
+  </div>
+
+  <!-- Workflow Timeline -->
+  <div class="col-lg-8">
+    <div class="data-card p-4">
+      <h5 class="fw-bold mb-4"><i class="bi bi-clock-history me-2 text-warning"></i>Workflow Timeline</h5>
+
+      <!-- Lifecycle Steps -->
+      <div class="workflow-track">
+          {% set statuses = ['Pending', 'In Progress', 'Completed'] %}
+          {% set current_idx = 0 %}
+          {% if task.status == 'In Progress' %}{% set current_idx = 1 %}{% endif %}
+          {% if task.status == 'Completed' %}{% set current_idx = 2 %}{% endif %}
+
+          {% for s in statuses %}
+          <div class="workflow-step
+            {% if loop.index0 < current_idx or task.status == 'Completed' %}step-done
+            {% elif loop.index0 == current_idx %}step-current
+            {% endif %}">
+            <div class="step-circle">
+              {% if loop.index0 < current_idx or task.status == 'Completed' %}
+                <i class="bi bi-check-lg"></i>
+              {% else %}
+                {{ loop.index }}
+              {% endif %}
+            </div>
+            <div class="step-label">{{ s }}</div>
+          </div>
+          {% if not loop.last %}
+          <div class="workflow-connector
+            {% if loop.index0 < current_idx %}connector-done{% endif %}"></div>
+          {% endif %}
+          {% endfor %}
+      </div>
+
+      <!-- History Entries -->
+      {% if history %}
+      <div class="timeline">
+        {% for h in history %}
+        <div class="timeline-item">
+          <div class="timeline-dot {% if h.new_status == 'Completed' %}dot-success{% elif h.new_status == 'Delayed' %}dot-danger{% elif h.new_status == 'In Progress' %}dot-primary{% else %}dot-secondary{% endif %}"></div>
+          <div class="timeline-content">
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <span class="timeline-title">
+                  {% if h.old_status %}
+                    <span class="status-badge status-{{ h.old_status | lower | replace(' ','-') }} badge-sm">{{ h.old_status }}</span>
+                    <i class="bi bi-arrow-right mx-1"></i>
+                  {% endif %}
+                  <span class="status-badge status-{{ h.new_status | lower | replace(' ','-') }} badge-sm">{{ h.new_status }}</span>
+                </span>
+                {% if h.note %}
+                <p class="timeline-note mt-1 mb-0">{{ h.note }}</p>
+                {% endif %}
+              </div>
+              <div class="text-end">
+                <small class="text-muted">{{ h.updated_at.strftime('%d %b %Y') if h.updated_at else '' }}</small>
+                {% if h.changed_by %}
+                <br><small class="text-muted"><i class="bi bi-person me-1"></i>{{ h.changed_by }}</small>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="text-center py-5 text-muted">
+        <i class="bi bi-clock fs-1 d-block mb-2"></i>No history recorded yet.
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+</div>
+{% endblock %}

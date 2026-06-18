@@ -1,0 +1,294 @@
+{% extends "base.html" %}
+{% block title %}Employees{% endblock %}
+{% block page_title %}Employee Management{% endblock %}
+
+{% block content %}
+
+<!-- ── Add / Edit Modal ──────────────────────────────────────── -->
+<div class="modal fade" id="empModal" tabindex="-1" aria-labelledby="empModalLabel">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
+    <div class="modal-content modal-glass">
+      <div class="modal-header">
+        <h5 class="modal-title" id="empModalLabel">
+          <i class="bi bi-person-plus-fill me-2"></i>
+          <span id="modalActionLabel">Add Employee</span>
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form id="empForm" method="POST" action="{{ url_for('employees.add_employee') }}">
+        <div class="modal-body">
+          <input type="hidden" name="_method" id="formMethod" value="POST" />
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Full Name *</label>
+              <input type="text" name="name" id="empName" class="form-control" required placeholder="e.g. John Smith" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Email *</label>
+              <input type="email" name="email" id="empEmail" class="form-control" required placeholder="john@company.com" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Department</label>
+              <select name="department_id" id="empDept" class="form-select">
+                <option value="">-- Select Department --</option>
+                {% for d in departments %}
+                <option value="{{ d.department_id }}">{{ d.department_name }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Designation</label>
+              <input type="text" name="designation" id="empDesig" class="form-control" placeholder="e.g. Software Engineer" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Joining Date</label>
+              <input type="date" name="joining_date" id="empJoining" class="form-control" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Contact Number</label>
+              <input type="tel" name="phone" id="empPhone" class="form-control" placeholder="+91 98765 43210" />
+            </div>
+
+            <!-- Create Login Toggle -->
+            <div class="col-12">
+              <div class="form-check form-switch mt-1">
+                <input class="form-check-input" type="checkbox" name="create_login" id="createLogin"
+                       onchange="toggleLoginFields()" />
+                <label class="form-check-label" for="createLogin">
+                  Create login credentials for this employee
+                </label>
+              </div>
+            </div>
+            <div id="loginFields" class="col-12 d-none">
+              <div class="row g-3">
+                <div class="col-md-6">
+                  <label class="form-label">Username</label>
+                  <input type="text" name="username" id="empUsername" class="form-control" placeholder="login_username" />
+                </div>
+                <div class="col-md-6">
+                  <label class="form-label">Password</label>
+                  <input type="password" name="password" id="empPassword" class="form-control" placeholder="Min 6 characters" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">
+            <i class="bi bi-save me-1"></i> Save Employee
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- ── Delete Confirm Modal ──────────────────────────────────── -->
+<div class="modal fade" id="deleteModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content modal-glass">
+      <div class="modal-header border-0">
+        <h5 class="modal-title text-danger">
+          <i class="bi bi-trash3-fill me-2"></i>Confirm Delete
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        Are you sure you want to delete <strong id="deleteEmpName"></strong>?
+        This action <span class="text-danger fw-bold">cannot be undone</span>.
+      </div>
+      <div class="modal-footer border-0">
+        <button class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+        <form id="deleteForm" method="POST">
+          <button type="submit" class="btn btn-danger">
+            <i class="bi bi-trash3 me-1"></i> Delete
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── Page Header ───────────────────────────────────────────── -->
+<div class="page-header mb-4">
+  <div>
+    <h4 class="page-heading">Employees <span class="badge bg-primary rounded-pill ms-2">{{ pagination.total if pagination else 0 }}</span></h4>
+    <p class="page-sub">Manage your workforce</p>
+  </div>
+  {# Issue #6: Only Admin can Add Employee, not Manager #}
+  {% if current_user.is_admin %}
+  <button class="btn btn-primary btn-action" data-bs-toggle="modal" data-bs-target="#empModal">
+    <i class="bi bi-person-plus-fill me-2"></i>Add Employee
+  </button>
+  {% endif %}
+</div>
+
+<!-- ── Filters ───────────────────────────────────────────────── -->
+<div class="filter-bar mb-4">
+  <form method="GET" action="{{ url_for('employees.employee_list') }}" class="filter-form">
+    <div class="input-group search-group">
+      <span class="input-group-text"><i class="bi bi-search"></i></span>
+      <input type="text" name="search" class="form-control" placeholder="Search by name, email, designation…"
+             value="{{ search or '' }}" />
+    </div>
+    <select name="dept_id" class="form-select filter-select">
+      <option value="">All Departments</option>
+      {% for d in departments %}
+      <option value="{{ d.department_id }}" {% if dept_id == d.department_id %}selected{% endif %}>
+        {{ d.department_name }}
+      </option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn btn-primary">
+      <i class="bi bi-funnel me-1"></i>Filter
+    </button>
+    <a href="{{ url_for('employees.employee_list') }}" class="btn btn-outline-secondary">
+      <i class="bi bi-x-circle me-1"></i>Clear
+    </a>
+  </form>
+</div>
+
+<!-- ── Employee Table ────────────────────────────────────────── -->
+<div class="data-card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle data-table">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Employee</th>
+          <th>Department</th>
+          <th>Designation</th>
+          <th>Joining Date</th>
+          <th class="text-center">Tasks</th>
+          <th class="text-center">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for emp in employees %}
+        <tr class="table-row-animate">
+          {# Issue #5: Number from 1 (loop-based, not DB emp_id) #}
+          <td class="text-muted fw-semibold">{{ ((pagination.page - 1) * 20) + loop.index }}</td>
+          <td>
+            <div class="employee-cell">
+              <div class="emp-avatar">{{ emp.name[0].upper() }}</div>
+              <div>
+                <a href="{{ url_for('employees.employee_detail', emp_id=emp.emp_id) }}"
+                   class="emp-name-link">{{ emp.name }}</a>
+                <div class="emp-email">{{ emp.email }}</div>
+              </div>
+            </div>
+          </td>
+          <td>
+            <span class="dept-badge">
+              {{ emp.department.department_name if emp.department else 'N/A' }}
+            </span>
+          </td>
+          <td>{{ emp.designation or '—' }}</td>
+          <td>{{ emp.joining_date.strftime('%d %b %Y') if emp.joining_date else '—' }}</td>
+          <td class="text-center">
+            <span class="badge bg-primary rounded-pill">{{ emp.total_task_count }}</span>
+          </td>
+          <td class="text-center">
+            <div class="action-buttons">
+              <a href="{{ url_for('employees.employee_detail', emp_id=emp.emp_id) }}"
+                 class="btn btn-sm btn-icon" title="View Profile">
+                <i class="bi bi-eye-fill"></i>
+              </a>
+              {% if current_user.is_admin %}
+              <button class="btn btn-sm btn-icon btn-edit"
+                      onclick="openEditModal({{ emp.emp_id }}, '{{ emp.name|e }}', '{{ emp.email|e }}',
+                               {{ emp.department_id or 'null' }}, '{{ emp.designation or '' }}',
+                               '{{ emp.joining_date.strftime('%Y-%m-%d') if emp.joining_date else '' }}',
+                               '{{ emp.phone or '' }}')"
+                      title="Edit">
+                <i class="bi bi-pencil-fill"></i>
+              </button>
+              <button class="btn btn-sm btn-icon btn-delete"
+                      onclick="openDeleteModal({{ emp.emp_id }}, '{{ emp.name|e }}')"
+                      title="Delete">
+                <i class="bi bi-trash3-fill"></i>
+              </button>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="8" class="text-center py-5 text-muted">
+            <i class="bi bi-person-x fs-1 d-block mb-2"></i>
+            No employees found. {% if current_user.is_admin %}
+            <a href="#" data-bs-toggle="modal" data-bs-target="#empModal">Add one now.</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <!-- Pagination -->
+  {% if pagination and pagination.pages > 1 %}
+  <div class="d-flex justify-content-between align-items-center px-3 py-2">
+    <small class="text-muted">
+      Showing {{ ((pagination.page - 1) * 20) + 1 }}–{{ [pagination.page * 20, pagination.total] | min }}
+      of {{ pagination.total }} employees
+    </small>
+    <nav>
+      <ul class="pagination pagination-sm mb-0">
+        <li class="page-item {% if not pagination.has_prev %}disabled{% endif %}">
+          <a class="page-link" href="?page={{ pagination.prev_num }}&search={{ search or '' }}&dept_id={{ dept_id or '' }}">
+            <i class="bi bi-chevron-left"></i>
+          </a>
+        </li>
+        {% for p in pagination.iter_pages(left_edge=1, right_edge=1, left_current=2, right_current=2) %}
+          {% if p %}
+          <li class="page-item {% if p == pagination.page %}active{% endif %}">
+            <a class="page-link" href="?page={{ p }}&search={{ search or '' }}&dept_id={{ dept_id or '' }}">{{ p }}</a>
+          </li>
+          {% else %}
+          <li class="page-item disabled"><span class="page-link">…</span></li>
+          {% endif %}
+        {% endfor %}
+        <li class="page-item {% if not pagination.has_next %}disabled{% endif %}">
+          <a class="page-link" href="?page={{ pagination.next_num }}&search={{ search or '' }}&dept_id={{ dept_id or '' }}">
+            <i class="bi bi-chevron-right"></i>
+          </a>
+        </li>
+      </ul>
+    </nav>
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleLoginFields() {
+  const cb = document.getElementById('createLogin');
+  document.getElementById('loginFields').classList.toggle('d-none', !cb.checked);
+}
+
+function openEditModal(id, name, email, deptId, desig, joining, phone) {
+  document.getElementById('empModalLabel').querySelector('span').textContent = 'Edit Employee';
+  document.getElementById('modalActionLabel').textContent = 'Edit Employee';
+  document.getElementById('empForm').action = `/employees/edit/${id}`;
+  document.getElementById('empName').value = name;
+  document.getElementById('empEmail').value = email;
+  document.getElementById('empDept').value = deptId || '';
+  document.getElementById('empDesig').value = desig;
+  document.getElementById('empJoining').value = joining;
+  document.getElementById('empPhone').value = phone;
+  document.getElementById('createLogin').checked = false;
+  document.getElementById('loginFields').classList.add('d-none');
+  new bootstrap.Modal(document.getElementById('empModal')).show();
+}
+
+function openDeleteModal(id, name) {
+  document.getElementById('deleteEmpName').textContent = name;
+  document.getElementById('deleteForm').action = `/employees/delete/${id}`;
+  new bootstrap.Modal(document.getElementById('deleteModal')).show();
+}
+</script>
+{% endblock %}
